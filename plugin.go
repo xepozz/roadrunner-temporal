@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -350,18 +349,23 @@ func (p *Plugin) Workers() []*process.State {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 
-	workers := slices.Concat(p.wfP.Workers(), p.actP.Workers())
-	states := make([]*process.State, 0, len(workers))
+	states := make([]*process.State, 0)
 
-	for _, w := range workers {
-		st, err := process.WorkerProcessState(w)
-		if err != nil {
-			// log the error and continue
-			p.log.Error("worker process state error", "error", err)
+	for _, sp := range []*static_pool.Pool{p.wfP, p.actP} {
+		if sp == nil {
 			continue
 		}
 
-		states = append(states, st)
+		for _, w := range sp.Workers() {
+			st, err := process.WorkerProcessState(w)
+			if err != nil {
+				// log the error and continue
+				p.log.Error("worker process state error", "error", err)
+				continue
+			}
+
+			states = append(states, st)
+		}
 	}
 
 	return states

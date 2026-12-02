@@ -234,3 +234,47 @@ func TestPluginStatusAndReady(t *testing.T) {
 		})
 	}
 }
+
+func TestPluginWorkers(t *testing.T) {
+	tests := []struct {
+		name    string
+		plugin  func(t *testing.T) *Plugin
+		workers int
+	}{
+		{
+			name:    "nil pools",
+			plugin:  func(*testing.T) *Plugin { return &Plugin{} },
+			workers: 0,
+		},
+		{
+			name: "nil workflow pool",
+			plugin: func(t *testing.T) *Plugin {
+				return &Plugin{actP: newStatusTestPool(t, fsm.StateReady)}
+			},
+			workers: 1,
+		},
+		{
+			name: "nil activity pool",
+			plugin: func(t *testing.T) *Plugin {
+				return &Plugin{wfP: newStatusTestPool(t, fsm.StateReady)}
+			},
+			workers: 1,
+		},
+		{
+			name: "both pools",
+			plugin: func(t *testing.T) *Plugin {
+				return &Plugin{
+					wfP:  newStatusTestPool(t, fsm.StateReady),
+					actP: newStatusTestPool(t, fsm.StateReady),
+				}
+			},
+			workers: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Len(t, tt.plugin(t).Workers(), tt.workers)
+		})
+	}
+}
